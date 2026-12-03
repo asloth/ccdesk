@@ -1,0 +1,42 @@
+-----BEGIN PGP SIGNED MESSAGE-----
+Hash: SHA512
+
+Architectures: all
+Codename: stable
+Components: main
+Date: Thu, 03 Dec 2026 20:19:30 +0000
+Label: ccdesk
+Origin: ccdesk
+Suite: stable
+MD5Sum:
+ 969d9bba8674dfbe6eb251a59a088f4c              134 Release
+ 77645b5dc62a76451a24cb55f836004b              754 main/binary-all/Packages
+ e3b202dccf377dd031c74749e2e8fb33              538 main/binary-all/Packages.gz
+SHA1:
+ a753492cfa9ee5bcdaa3516ceee449f8273424e6              134 Release
+ d7b08213a624b8aa7c7a8b47b40671d44726982e              754 main/binary-all/Packages
+ aad6facd38de59766e0206373cf9f8a9b88f845a              538 main/binary-all/Packages.gz
+SHA256:
+ 6895da9d3b30b2726d181713cd4b8439cb813baee3cec68ee292c1d25dce33a2              134 Release
+ cd807cea8acccf2b55fc72ecf11cb9a2edca073774e3f4922049453971f7df84              754 main/binary-all/Packages
+ 9a966968c81e1be0a6d12839167d77f120b55161a6fd2b56270961bbe1492bd8              538 main/binary-all/Packages.gz
+SHA512:
+ 4b7351e2e2233e120c2425b0f83b6915f270aa91bdd37c482a96c6ac503afbce9c66c2135ef87aa43c416bb2d43406b7418221b5b337327b7bd295a2d17acf84              134 Release
+ 7f029340d713fddc60310e51c5e8e1d89587488faf7c38b42da6da09adffa0153412dbb870fac0de632527b01ed8d5cb640d8edaf495c6637953b22b13206805              754 main/binary-all/Packages
+ 813ac7b270add61ecf4025978d3a6a69c905e867e025666dfe503ee17b7677261e086c69e2645f6b3bca75333f4d86513ab799e312ef675daea1a1fe06a4c52b              538 main/binary-all/Packages.gz
+-----BEGIN PGP SIGNATURE-----
+
+iQIzBAEBCgAdFiEEENCU0j47arSC3GTvIyNKwTAovyEFAmsRztIACgkQIyNKwTAo
+vyGcDxAAg51E60jsL/cDs11m8Gumqx/BisSCr+jh4XdpGblUprRZEWQb6Vs2Fh90
+5LlfBYOhcvN8w8IwNenj/6d9TucWYvtthofvkx2NOErPle66ks0qw1HCrW1yPLMa
+jCcHwxdLIyMNcBsWXH53eatQFZtSaeGg5303P6aPSIcGgRD9UUDms84QLQ3EjVZt
+BFyOTUihIf3PlQN3dF71lnbMn8Pzut2N1+juANVf6cSQ2PFXgizCRCBrXrYMCBRS
+96oFK4zhEjGcMd67nVL6nJzaFSZ2SUJmVO6EYpVzX7RZkVAAOByv6vYqPqgZPQSu
+6oZLFY0gW8BDMlvOHJ8Iud4EmzxR58++rL481Es6iQJSer11YugPWPE+H5UcE0D8
+O4fgpw8ZnOghkpEzXIb6iB0R7Hz53OhCV0xDg6caLN10vkIQCWDJncrGOUcvgiZH
+gIeS32gFnciNGoaZ/f40gp4zpP98Lzx0JwpMFx0RLmoGAr/0yIsUeqTT3HGlnhNo
+FFr1J/Lg6hFsJRrzeZ1/R3KD0l9dC9s6Hq7bVRiG+dxUNZX1djyUzjj925bEbZ3Z
+GoVLaVhfIhepfStDirhIp60JkTpqdz8yZJOo6vrBpI2FPE+y0L+0o2+rQKhAf/B3
+ISwUFq72gr9kNQ12zmno8JhT/9iHxulYWcG8EJc9bfbTRnu9L1g=
+=RqSI
+-----END PGP SIGNATURE-----

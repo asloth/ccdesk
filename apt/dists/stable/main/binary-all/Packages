@@ -1,0 +1,20 @@
+Package: ccdesk
+Version: 0.3.1-1
+Architecture: all
+Maintainer: Sara Benel <sara@asloth.dev>
+Installed-Size: 198
+Depends: python3 (>= 3.10), python3-venv, python3-pip
+Recommends: xdotool, scrot, wmctrl, xclip, x11-utils, x11-xserver-utils
+Suggests: grim, wtype, wl-clipboard, xvfb, bspwm
+Filename: pool/main/ccdesk_0.3.1_all.deb
+Size: 201018
+MD5sum: d9fd29cc49c0b216632de42e70a0a139
+SHA1: 2b4bd0bc4b589bb0eea672f5c96c06358d32857d
+SHA256: dd8583708a0d61aed9d7e108a6240531e1882f05b790ae7f058461cc4f9deb93
+Section: utils
+Priority: optional
+Homepage: https://github.com/asloth/ccdesk
+Description: Desktop control for Claude Code and MCP clients on Linux.
+ An MCP server for screenshots, accessibility trees, mouse, keyboard, and window control.
+License: MIT
+
