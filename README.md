@@ -33,17 +33,18 @@ lets the agent read and act inside the page without using your mouse.
 
 ## Quickstart
 
-Requires **Linux and Python 3.10+**. The commands below use `pipx` and Git to install from
-this repository on **Debian/Ubuntu with X11**. For Wayland, check the
-[support matrix](#support-matrix) and your compositor's requirements first.
+Requires **Linux and Python 3.10+**. The fastest way on **Ubuntu, Debian, Fedora, Arch, or Omarchy**
+is the universal installer, which detects your distro and display session (X11, Hyprland/Sway, or
+KDE Plasma) and installs the right helper tools automatically:
 
 ```sh
-sudo apt install pipx git xdotool scrot wmctrl xclip x11-utils x11-xserver-utils
-pipx install git+https://github.com/asloth/ccdesk.git
-pipx ensurepath
+curl -fsSL https://raw.githubusercontent.com/asloth/ccdesk/master/install.sh | bash
 ```
 
-Open a new terminal if `ccdesk` is not on your PATH, then:
+Pass `--dry-run` to preview every command first, or `--headless` to also install `Xvfb` for a
+private screen.
+
+Then verify your environment and connect Claude Code:
 
 ```sh
 ccdesk doctor        # check the display, helper tools, and accessibility bus
@@ -61,16 +62,62 @@ form and ask the agent to fill its fields, then report the values before submitt
 To give the agent its own screen, follow the [headless setup](#headless-let-it-work-while-you-use-your-pc).
 For another client, follow [opencode setup](#using-it-with-opencode).
 
-### Other distributions
+### Install via your package manager
 
-On Fedora: `sudo dnf install xdotool scrot wmctrl xclip xprop xwininfo xrandr`. On Arch:
-`sudo pacman -S xdotool scrot wmctrl xclip xorg-xprop xorg-xwininfo xorg-xrandr`.
-`xwininfo` gives the size of the whole screen across monitors and `xrandr` lists the
-monitors; without them ccdesk falls back to `xdotool`, which recent releases report as
-one monitor only.
+#### Arch Linux & Omarchy (AUR)
 
-On KDE Plasma under Wayland, the X11 tools are not what you need: see
-[KDE Plasma](#kde-plasma-wayland). Plasma on X11 uses the X11 tools above.
+```sh
+yay -S ccdesk        # or: paru -S ccdesk
+```
+
+On **Omarchy**, you can also press `Super + Space → Install → AUR` and search for `ccdesk`.
+Install the optional helper tools for your session if not already present:
+
+- **Hyprland / Omarchy / Sway**: `sudo pacman -S --needed grim wtype wl-clipboard`
+- **X11**: `sudo pacman -S --needed xdotool scrot wmctrl xclip xorg-xprop xorg-xwininfo xorg-xrandr`
+- **KDE Plasma (Wayland)**: see [KDE Plasma](#kde-plasma-wayland)
+
+#### Ubuntu & Debian (APT)
+
+```sh
+sudo install -d -m 0755 /etc/apt/keyrings
+curl -fsSL https://asloth.github.io/ccdesk/gpg.key | sudo tee /etc/apt/keyrings/ccdesk.asc >/dev/null
+echo "deb [signed-by=/etc/apt/keyrings/ccdesk.asc] https://asloth.github.io/ccdesk/apt stable main" | sudo tee /etc/apt/sources.list.d/ccdesk.list
+sudo apt update && sudo apt install ccdesk
+```
+
+*(Or download the `.deb` directly from [GitHub Releases](https://github.com/asloth/ccdesk/releases).)*
+
+#### Fedora (DNF)
+
+```sh
+sudo curl -fsSL https://asloth.github.io/ccdesk/rpm/ccdesk.repo -o /etc/yum.repos.d/ccdesk.repo
+sudo dnf install ccdesk
+```
+
+*(Or download the `.rpm` directly from [GitHub Releases](https://github.com/asloth/ccdesk/releases).)*
+
+#### Universal Python (`uv` / `pipx`)
+
+```sh
+uv tool install ccdesk    # or: pipx install ccdesk
+```
+
+Then install the desktop helper tools for your session:
+- **Ubuntu/Debian (X11)**: `sudo apt install xdotool scrot wmctrl xclip x11-utils x11-xserver-utils`
+- **Fedora (X11)**: `sudo dnf install xdotool scrot wmctrl xclip xprop xwininfo xrandr`
+- **Wayland (Hyprland/Sway)**: `grim`, `wtype`, `wl-clipboard`
+- **KDE Plasma (Wayland)**: see [KDE Plasma](#kde-plasma-wayland)
+
+### Updating
+
+```sh
+ccdesk upgrade            # detects yay/apt/dnf/uv/pipx/venv and updates automatically
+ccdesk upgrade --check    # check if a newer release is available without changing anything
+```
+
+If you installed via AUR, APT, or DNF, `ccdesk` also updates automatically alongside your regular
+system updates (`yay -Syu`, `sudo apt upgrade`, `sudo dnf upgrade`).
 
 ## Why it exists
 
@@ -812,7 +859,7 @@ Layout:
 
 ```
 ccdesk/
-  cli.py          ccdesk doctor | firefox | install | mcp | peek | version
+  cli.py          ccdesk doctor | firefox | install | mcp | peek | screen | upgrade | version
   firefox.py      ccdesk firefox, and the firefox-devtools registration
   headless.py     --headless: private Xvfb screen, window manager and D-Bus
   server.py       MCP tool definitions (the only module importing `mcp`)
@@ -821,31 +868,42 @@ ccdesk/
   parsing.py      pure parsers: keys, regions, wmctrl/xdotool output, PNG header
   doctor.py       environment report
   install.py      Claude Code registration, shared skill copy and link
+  upgrade.py      self-upgrade and update check across package managers
   backends/       x11.py, x11_own.py, mpx.py, xgrab.py, xerror.py, wayland.py, kde.py, vpointer.py, keycodes.py, base.py
+packaging/
+  aur/            Arch & Omarchy PKGBUILD and .SRCINFO
+  nfpm/           .deb and .rpm package spec and install hooks
+install.sh        universal Linux installer
 skills/computer-use/SKILL.md
 tests/
 ```
 
 ### Releasing
 
-A release is a tag. `v0.2.0` publishes that commit to PyPI and opens the GitHub Release with the
-wheel and the sdist attached. The version lives in `ccdesk/__init__.py`; hatch reads it from there
-and the tag has to match it.
+A release is a tag. Pushing `v0.3.0` publishes that commit to:
+
+- **PyPI** (wheel + sdist, via trusted publishing)
+- **GitHub Releases** (wheel, sdist, `.deb`, and `.rpm` attached)
+- **APT & DNF repositories** on GitHub Pages (`gh-pages` branch, stable releases)
+- **AUR** (`ccdesk` package for Arch & Omarchy, when `AUR_PUBLISH=true`)
+
+The version lives in `ccdesk/__init__.py`; hatch reads it from there and the tag has to match it.
 
 ```sh
-scripts/release.sh 0.2.0     # unit tests, version bump, commit, tag, push
+scripts/release.sh 0.3.1     # unit tests, version bump, commit, tag, push
 ```
 
-The script won't run off `master`, with a dirty tree, or with a version that doesn't go up. A
-version that was never released can be tagged as it stands, so `0.1.0` of an unreleased repo goes
-out without a bump commit.
-`.github/workflows/release.yml` builds, runs the tests again on the tagged commit, uploads to PyPI
-with trusted publishing and writes the notes from the commits since the last tag. `uv.lock` has to
-be committed: the workflow installs with `--locked` when it finds one.
+One-time repository setup:
 
-The PyPI upload needs a trusted publisher once, at
-<https://pypi.org/manage/account/publishing/>: project `ccdesk`, owner `asloth`, repository
-`ccdesk`, workflow `release.yml`, environment `pypi`. No token is stored anywhere.
+1. **PyPI**: add a trusted publisher at <https://pypi.org/manage/account/publishing/>:
+   project `ccdesk`, owner `asloth`, repository `ccdesk`, workflow `release.yml`, environment `pypi`.
+2. **GitHub Pages (signed APT & DNF repos)**: add an armored GPG signing key in GitHub secret
+   `GPG_PRIVATE_KEY` (plus `GPG_PASSPHRASE` if encrypted), and in Settings → Pages set Source to
+   branch `gh-pages` / `/ (root)`. Without `GPG_PRIVATE_KEY`, `.deb` and `.rpm` are still attached
+   to GitHub Releases and the Pages repo publish step skips cleanly.
+3. **AUR (Arch & Omarchy)**: create an account at <https://aur.archlinux.org>, add an SSH public key
+   there, store the private key in GitHub secret `AUR_SSH_PRIVATE_KEY`, and set repo variable
+   `AUR_PUBLISH=true`.
 
 If a run fails halfway, fix it and re-run the workflow from the Actions tab with the same tag: the
 PyPI upload skips versions that already exist and the release assets are replaced.

@@ -1,0 +1,31 @@
+pkgbase = ccdesk
+	pkgdesc = Desktop control for Claude Code and MCP clients on Linux
+	pkgver = 0.3.0
+	pkgrel = 1
+	url = https://github.com/asloth/ccdesk
+	arch = any
+	license = MIT
+	makedepends = python-build
+	makedepends = python-installer
+	makedepends = python-hatchling
+	depends = python>=3.10
+	depends = python-mcp>=1.10
+	optdepends = grim: screenshots on Wayland (Hyprland/Omarchy/Sway)
+	optdepends = wtype: keyboard input on Wayland (Hyprland/Omarchy/Sway)
+	optdepends = wl-clipboard: clipboard access on Wayland
+	optdepends = xdotool: mouse, keyboard, and window control on X11
+	optdepends = scrot: screenshots on X11
+	optdepends = wmctrl: window listing and control on X11
+	optdepends = xclip: clipboard access on X11
+	optdepends = xorg-xprop: window properties on X11
+	optdepends = xorg-xwininfo: multi-monitor screen size on X11
+	optdepends = xorg-xrandr: monitor layout on X11
+	optdepends = spectacle: screenshots on KDE Plasma Wayland
+	optdepends = ydotool: input on KDE Plasma Wayland
+	optdepends = kdotool: window control on KDE Plasma Wayland (AUR)
+	optdepends = xorg-server-xvfb: private screen (--headless mode)
+	optdepends = bspwm: window manager for --headless mode
+	source = ccdesk-0.3.0.tar.gz::https://github.com/asloth/ccdesk/archive/refs/tags/v0.3.0.tar.gz
+	sha256sums = SKIP
+
+pkgname = ccdesk

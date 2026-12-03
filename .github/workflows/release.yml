@@ -3,18 +3,18 @@ name: Release
 # same values and is empty on a tag push, where github.ref is the tag itself.
 run-name: Release ${{ github.event.inputs.tag || github.ref_name }}
 
-# Tag-driven: pushing v0.2.0 publishes that commit to PyPI and to GitHub
-# Releases. `scripts/release.sh 0.2.0` does the version bump, the commit, the
-# tag and the push. Re-running this workflow for a tag already released
-# finishes whatever failed: the PyPI upload skips versions that exist and the
-# release assets are replaced.
+# Tag-driven: pushing v0.3.0 publishes that commit to PyPI, GitHub Releases
+# (wheel, sdist, .deb, .rpm), the signed GitHub Pages APT/DNF repos, and AUR
+# (when enabled). `scripts/release.sh 0.3.0` does the version bump, commit, tag
+# and push. Re-running this workflow for a tag already released finishes
+# whatever failed: PyPI skips existing versions and release assets are replaced.
 on:
   push:
     tags: ["v*"]
   workflow_dispatch:
     inputs:
       tag:
-        description: "Tag to release, e.g. v0.2.0 (it must already exist)"
+        description: "Tag to release, e.g. v0.3.0 (it must already exist)"
         required: true
         type: string
 
@@ -28,13 +28,17 @@ concurrency:
 
 jobs:
   release:
-    name: Publish
+    name: Build & Publish
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment: pypi
     permissions:
       contents: write # create the GitHub Release and upload its assets
       id-token: write # PyPI trusted publishing
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      tag: ${{ steps.meta.outputs.tag }}
+      prerelease: ${{ steps.meta.outputs.prerelease }}
     env:
       TAG: ${{ github.event.inputs.tag || github.ref_name }}
     steps:
@@ -50,10 +54,11 @@ jobs:
           enable-cache: true
 
       - name: The tag is v<pair> and matches ccdesk.__version__
+        id: meta
         run: |
           set -euo pipefail
           [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+((a|b|rc)[0-9]+|\.dev[0-9]+)?$ ]] \
-            || { echo "::error::'$TAG' is not a version tag like v0.2.0"; exit 1; }
+            || { echo "::error::'$TAG' is not a version tag like v0.3.0"; exit 1; }
           version=$(python3 - <<'PY'
           import pathlib, re
           text = pathlib.Path("ccdesk/__init__.py").read_text()
@@ -62,18 +67,66 @@ jobs:
           )
           [[ "$TAG" == "v$version" ]] \
             || { echo "::error::tag $TAG but ccdesk/__init__.py says $version: bump the version first"; exit 1; }
+          prerelease="false"
+          case "$version" in
+            *a[0-9]*|*b[0-9]*|*rc[0-9]*|*dev[0-9]*) prerelease="true" ;;
+          esac
           echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "prerelease=$prerelease" >> "$GITHUB_OUTPUT"
 
       - name: Unit tests on the tagged commit
         run: |
           if [ -f uv.lock ]; then uv sync --locked; else uv sync; fi
           uv run --extra test pytest -q -m "not display"
 
-      - name: Build
+      - name: Build Python sdist and wheel
         run: uv build
 
-      - name: Check the metadata
+      - name: Check Python package metadata
         run: uvx --from twine twine check --strict dist/*
+
+      - name: Build Linux .deb and .rpm packages
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+          NFPM_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          NFPM_VERSION="2.41.3"
+          curl -fsSL "https://github.com/goreleaser/nfpm/releases/download/v${NFPM_VERSION}/nfpm_${NFPM_VERSION}_Linux_x86_64.tar.gz" \
+            | sudo tar -xz -C /usr/local/bin nfpm
+
+          # Keep Linux artifacts outside dist/ so pypa/gh-action-pypi-publish only sees sdist + wheel.
+          mkdir -p linux-dist
+          printf '/opt/ccdesk/wheels/ccdesk-%s-py3-none-any.whl\n' "$VERSION" > linux-dist/WHEEL
+          uv export --locked --no-dev --no-hashes --no-emit-project --no-annotate --no-header \
+            -o linux-dist/constraints.txt
+
+          cp packaging/nfpm/nfpm.yaml linux-dist/nfpm.yaml
+          KEY_FILE=""
+          trap '[ -z "${KEY_FILE:-}" ] || rm -f "$KEY_FILE"' EXIT
+          if [ -n "${GPG_PRIVATE_KEY:-}" ]; then
+            KEY_FILE="${RUNNER_TEMP}/rpm-signing.asc"
+            (umask 077 && printf '%s\n' "$GPG_PRIVATE_KEY" > "$KEY_FILE")
+            cat >> linux-dist/nfpm.yaml <<EOF
+
+          rpm:
+            signature:
+              key_file: "${KEY_FILE}"
+          EOF
+          fi
+
+          nfpm package -f linux-dist/nfpm.yaml -p deb -t "linux-dist/ccdesk_${VERSION}_all.deb"
+          nfpm package -f linux-dist/nfpm.yaml -p rpm -t "linux-dist/ccdesk-${VERSION}-1.noarch.rpm"
+
+      - name: Upload Linux packages for repo publishing
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-packages
+          path: |
+            linux-dist/*.deb
+            linux-dist/*.rpm
 
       # PyPI needs the trusted publisher set up once; until then, set the repo
       # variable PYPI_PUBLISH to false and tags keep publishing GitHub Releases.
@@ -82,26 +135,216 @@ jobs:
         uses: pypa/gh-action-pypi-publish@release/v1
         with:
           skip-existing: true
+          packages-dir: dist/
 
       - name: GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          # A suffix (0.1.1b1) is a pre-release: public, but never "Latest", and
-          # pip ignores it unless asked. A plain 0.1.1 becomes the latest release.
           pre=""
-          case "$VERSION" in
-            *a[0-9]*|*b[0-9]*|*rc[0-9]*|*dev[0-9]*) pre="--prerelease" ;;
-          esac
+          [ "${{ steps.meta.outputs.prerelease }}" = "true" ] && pre="--prerelease"
+          assets=(dist/*.whl dist/*.tar.gz linux-dist/*.deb linux-dist/*.rpm)
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" dist/* --clobber
+            gh release upload "$TAG" "${assets[@]}" --clobber
             [ -z "$pre" ] || gh release edit "$TAG" "$pre"
           else
-            gh release create "$TAG" dist/* \
+            gh release create "$TAG" "${assets[@]}" \
               --title "ccdesk $VERSION" \
               --generate-notes \
               --verify-tag \
               $pre
           fi
           gh release view "$TAG" --json tagName,isPrerelease,isDraft,url
+
+  publish-repos:
+    name: Publish Signed APT & DNF Repos (GitHub Pages)
+    needs: release
+    if: needs.release.outputs.prerelease != 'true' && vars.PAGES_REPOS != 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.release.outputs.version }}
+      TAG: ${{ needs.release.outputs.tag }}
+    steps:
+      - name: Check GPG signing key availability
+        id: gpg_check
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+        run: |
+          if [ -z "${GPG_PRIVATE_KEY:-}" ]; then
+            echo "::notice::Skipping APT/DNF repo publish on GitHub Pages: configure the GPG_PRIVATE_KEY secret to publish signed APT and DNF repositories."
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v7
+        if: steps.gpg_check.outputs.enabled == 'true'
+        with:
+          ref: ${{ needs.release.outputs.tag }}
+          path: src
+
+      - name: Download built .deb and .rpm
+        if: steps.gpg_check.outputs.enabled == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: linux-packages
+          path: pkgs
+
+      - name: Install repo metadata tools
+        if: steps.gpg_check.outputs.enabled == 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y dpkg-dev apt-utils createrepo-c gnupg rpm
+
+      - name: Checkout or initialize gh-pages
+        if: steps.gpg_check.outputs.enabled == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          REMOTE_URL="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "github-actions[bot]@users.noreply.github.com"
+          if git ls-remote --exit-code --heads "$REMOTE_URL" gh-pages >/dev/null 2>&1; then
+            git clone --depth 1 --branch gh-pages "$REMOTE_URL" pages
+          else
+            mkdir -p pages
+            git -C pages init -b gh-pages
+            git -C pages remote add origin "$REMOTE_URL"
+          fi
+
+      - name: Update and GPG-sign APT and DNF repositories
+        if: steps.gpg_check.outputs.enabled == 'true'
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          PAGES_URL="https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}"
+
+          GNUPGHOME=$(mktemp -d)
+          RPMDB=$(mktemp -d)
+          chmod 700 "$GNUPGHOME"
+          export GNUPGHOME
+          trap 'rm -rf "$GNUPGHOME" "$RPMDB"' EXIT
+
+          printf '%s\n' "$GPG_PRIVATE_KEY" | gpg --batch --import
+          KEY_ID=$(gpg --list-secret-keys --with-colons | awk -F: '/^sec/{print $5; exit}')
+          [ -n "$KEY_ID" ] || { echo "::error::Failed to read GPG secret key ID"; exit 1; }
+
+          GPG_ARGS=(--batch --yes --default-key "$KEY_ID")
+          if [ -n "${GPG_PASSPHRASE:-}" ]; then
+            GPG_ARGS+=(--pinentry-mode loopback --passphrase "$GPG_PASSPHRASE")
+          fi
+
+          # Export public key for APT signed-by and DNF gpgkey
+          gpg --armor --export "$KEY_ID" > pages/gpg.key
+
+          # Copy universal installer to Pages root
+          cp src/install.sh pages/install.sh
+          touch pages/.nojekyll
+
+          # --- APT repository (signed Release.gpg + InRelease) ---
+          mkdir -p pages/apt/pool/main pages/apt/dists/stable/main/binary-all
+          cp pkgs/*.deb pages/apt/pool/main/
+          (
+            cd pages/apt
+            dpkg-scanpackages --multiversion --arch all pool/main > dists/stable/main/binary-all/Packages
+            gzip -k -f dists/stable/main/binary-all/Packages
+            apt-ftparchive \
+              -o APT::FTPArchive::Release::Origin="ccdesk" \
+              -o APT::FTPArchive::Release::Label="ccdesk" \
+              -o APT::FTPArchive::Release::Suite="stable" \
+              -o APT::FTPArchive::Release::Codename="stable" \
+              -o APT::FTPArchive::Release::Architectures="all" \
+              -o APT::FTPArchive::Release::Components="main" \
+              release dists/stable > dists/stable/Release
+          )
+          gpg "${GPG_ARGS[@]}" -abs -o pages/apt/dists/stable/Release.gpg pages/apt/dists/stable/Release
+          gpg "${GPG_ARGS[@]}" --clearsign -o pages/apt/dists/stable/InRelease pages/apt/dists/stable/Release
+
+          # --- DNF / RPM repository (signed RPMs + signed repomd.xml.asc) ---
+          rpm --dbpath "$RPMDB" --import pages/gpg.key
+          rpm --dbpath "$RPMDB" --checksig pkgs/*.rpm
+          mkdir -p pages/rpm
+          cp pkgs/*.rpm pages/rpm/
+          createrepo_c --update pages/rpm
+          gpg "${GPG_ARGS[@]}" --detach-sign --armor -o pages/rpm/repodata/repomd.xml.asc pages/rpm/repodata/repomd.xml
+          cat > pages/rpm/ccdesk.repo <<EOF
+          [ccdesk]
+          name=ccdesk
+          baseurl=${PAGES_URL}/rpm
+          enabled=1
+          gpgcheck=1
+          repo_gpgcheck=1
+          gpgkey=${PAGES_URL}/gpg.key
+          EOF
+
+      - name: Commit and push gh-pages
+        if: steps.gpg_check.outputs.enabled == 'true'
+        run: |
+          set -euo pipefail
+          cd pages
+          git add -A
+          if git diff --cached --quiet; then
+            echo "no changes to publish"
+            exit 0
+          fi
+          git commit -m "Publish signed APT/DNF repos for ccdesk ${TAG}"
+          git push origin gh-pages
+
+  publish-aur:
+    name: Publish to AUR (Arch & Omarchy)
+    needs: release
+    if: needs.release.outputs.prerelease != 'true' && vars.AUR_PUBLISH == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      VERSION: ${{ needs.release.outputs.version }}
+      TAG: ${{ needs.release.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.release.outputs.tag }}
+
+      - name: Render PKGBUILD and .SRCINFO with release tarball checksum
+        run: |
+          set -euo pipefail
+          curl -fsSL -o "/tmp/ccdesk-${VERSION}.tar.gz" \
+            "https://github.com/${GITHUB_REPOSITORY}/archive/refs/tags/${TAG}.tar.gz"
+          python3 scripts/render_aur.py --version "$VERSION" --tarball "/tmp/ccdesk-${VERSION}.tar.gz"
+
+      - name: Push PKGBUILD and .SRCINFO to AUR
+        env:
+          AUR_SSH_PRIVATE_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
+          AUR_USERNAME: ${{ vars.AUR_USERNAME || 'asloth' }}
+          AUR_EMAIL: ${{ vars.AUR_EMAIL || 'sara@asloth.dev' }}
+        run: |
+          set -euo pipefail
+          [ -n "$AUR_SSH_PRIVATE_KEY" ] || { echo "::error::AUR_SSH_PRIVATE_KEY secret is not set"; exit 1; }
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "$AUR_SSH_PRIVATE_KEY" > ~/.ssh/aur
+          chmod 600 ~/.ssh/aur
+          ssh-keyscan -t ed25519,rsa aur.archlinux.org >> ~/.ssh/known_hosts 2>/dev/null
+          cat > ~/.ssh/config <<'EOF'
+          Host aur.archlinux.org
+            IdentityFile ~/.ssh/aur
+            User aur
+          EOF
+          git clone ssh://aur@aur.archlinux.org/ccdesk.git /tmp/aur-ccdesk
+          cp packaging/aur/PKGBUILD packaging/aur/.SRCINFO /tmp/aur-ccdesk/
+          cd /tmp/aur-ccdesk
+          git config user.name "$AUR_USERNAME"
+          git config user.email "$AUR_EMAIL"
+          git add PKGBUILD .SRCINFO
+          if git diff --cached --quiet; then
+            echo "AUR is already at ${VERSION}"
+            exit 0
+          fi
+          git commit -m "Release v${VERSION}"
+          git push origin master

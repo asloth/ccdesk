@@ -1,0 +1,77 @@
+name: "ccdesk"
+arch: "all"
+platform: "linux"
+version: "${VERSION}"
+release: "1"
+section: "utils"
+priority: "optional"
+maintainer: "Sara Benel <sara@asloth.dev>"
+description: |
+  Desktop control for Claude Code and MCP clients on Linux.
+  An MCP server for screenshots, accessibility trees, mouse, keyboard, and window control.
+vendor: "asloth"
+homepage: "https://github.com/asloth/ccdesk"
+license: "MIT"
+
+contents:
+  - src: dist/ccdesk-${VERSION}-py3-none-any.whl
+    dst: /opt/ccdesk/wheels/ccdesk-${VERSION}-py3-none-any.whl
+    expand: true
+    file_info:
+      mode: 0644
+  - src: linux-dist/WHEEL
+    dst: /opt/ccdesk/WHEEL
+    file_info:
+      mode: 0644
+  - src: linux-dist/constraints.txt
+    dst: /opt/ccdesk/constraints.txt
+    file_info:
+      mode: 0644
+  - src: /opt/ccdesk/venv/bin/ccdesk
+    dst: /usr/bin/ccdesk
+    type: symlink
+  - src: LICENSE
+    dst: /usr/share/licenses/ccdesk/LICENSE
+    file_info:
+      mode: 0644
+
+overrides:
+  deb:
+    depends:
+      - python3 (>= 3.10)
+      - python3-venv
+      - python3-pip
+    recommends:
+      - xdotool
+      - scrot
+      - wmctrl
+      - xclip
+      - x11-utils
+      - x11-xserver-utils
+    suggests:
+      - grim
+      - wtype
+      - wl-clipboard
+      - xvfb
+      - bspwm
+  rpm:
+    depends:
+      - python3 >= 3.10
+      - python3-pip
+    recommends:
+      - xdotool
+      - scrot
+      - wmctrl
+      - xclip
+      - xprop
+      - xwininfo
+      - xrandr
+    suggests:
+      - grim
+      - wtype
+      - wl-clipboard
+      - xorg-x11-server-Xvfb
+
+scripts:
+  postinstall: packaging/nfpm/postinstall.sh
+  preremove: packaging/nfpm/preremove.sh

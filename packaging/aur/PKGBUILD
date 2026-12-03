@@ -1,0 +1,47 @@
+# Maintainer: Sara Benel <sara@asloth.dev>
+pkgname=ccdesk
+pkgver=0.3.0
+pkgrel=1
+pkgdesc="Desktop control for Claude Code and MCP clients on Linux"
+arch=('any')
+url="https://github.com/asloth/ccdesk"
+license=('MIT')
+depends=(
+  'python>=3.10'
+  'python-mcp>=1.10'
+)
+makedepends=(
+  'python-build'
+  'python-installer'
+  'python-hatchling'
+)
+optdepends=(
+  'grim: screenshots on Wayland (Hyprland/Omarchy/Sway)'
+  'wtype: keyboard input on Wayland (Hyprland/Omarchy/Sway)'
+  'wl-clipboard: clipboard access on Wayland'
+  'xdotool: mouse, keyboard, and window control on X11'
+  'scrot: screenshots on X11'
+  'wmctrl: window listing and control on X11'
+  'xclip: clipboard access on X11'
+  'xorg-xprop: window properties on X11'
+  'xorg-xwininfo: multi-monitor screen size on X11'
+  'xorg-xrandr: monitor layout on X11'
+  'spectacle: screenshots on KDE Plasma Wayland'
+  'ydotool: input on KDE Plasma Wayland'
+  'kdotool: window control on KDE Plasma Wayland (AUR)'
+  'xorg-server-xvfb: private screen (--headless mode)'
+  'bspwm: window manager for --headless mode'
+)
+source=("${pkgname}-${pkgver}.tar.gz::https://github.com/asloth/ccdesk/archive/refs/tags/v${pkgver}.tar.gz")
+sha256sums=('SKIP')
+
+build() {
+  cd "${srcdir}/${pkgname}-${pkgver}"
+  python -m build --wheel --no-isolation
+}
+
+package() {
+  cd "${srcdir}/${pkgname}-${pkgver}"
+  python -m installer --destdir="${pkgdir}" dist/*.whl
+  install -Dm644 LICENSE "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
+}

@@ -1,4 +1,4 @@
-"""Command line entry point: ccdesk doctor | firefox | install | mcp | peek | screen | version."""
+"""Command line entry point: ccdesk doctor | firefox | install | mcp | peek | screen | upgrade | version."""
 
 from __future__ import annotations
 
@@ -62,7 +62,7 @@ def _yield_ms(spec: str) -> int:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="ccdesk", description="Desktop control for Claude Code on Linux.")
-    sub = parser.add_subparsers(dest="command", metavar="{doctor,firefox,install,mcp,peek,screen,version}")
+    sub = parser.add_subparsers(dest="command", metavar="{doctor,firefox,install,mcp,peek,screen,upgrade,version}")
 
     p = sub.add_parser("doctor", help="report session type, helper tools, screen size and scale")
     p.add_argument("--json", action="store_true", help="print the report as JSON")
@@ -114,6 +114,10 @@ def build_parser() -> argparse.ArgumentParser:
     ssub.add_parser("list", help="list the running screens")
     q = ssub.add_parser("stop", help="stop a running screen")
     q.add_argument("name")
+
+    p = sub.add_parser("upgrade", help="upgrade ccdesk using the package manager or tool that installed it")
+    p.add_argument("--check", action="store_true", help="only check whether a newer release is available")
+    p.add_argument("--dry-run", action="store_true", help="print the detected upgrade command without running it")
 
     sub.add_parser("version", help="print the version")
     return parser
@@ -174,6 +178,11 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "screen":
         return _screen(args)
+
+    if args.command == "upgrade":
+        from ccdesk.upgrade import upgrade
+
+        return upgrade(check_only=args.check, dry_run=args.dry_run)
 
     parser.print_help()
     return 2
