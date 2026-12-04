@@ -1,5 +1,7 @@
 # ccdesk
 
+**Give your coding agent eyes and hands on Linux.**
+
 ccdesk is a standard stdio MCP server for controlling Linux desktop apps from any coding
 agent or harness that supports stdio MCP. It can read a window, take a screenshot, fill a
 form, click a control, and check what changed. Use your desktop or give the agent its own
@@ -227,16 +229,11 @@ env_vars = ["DISPLAY", "XAUTHORITY", "DBUS_SESSION_BUS_ADDRESS", "XDG_RUNTIME_DI
 
 Codex starts stdio MCP servers with a minimal environment. `env_vars` forwards the session
 variables from Codex so ccdesk can reach your X11 or Wayland display and accessibility bus.
-Use `args = ["mcp", "--headless"]` for a private screen. In that case, omit `env_vars`.
-[Codex MCP configuration](https://learn.chatgpt.com/docs/extend/mcp?surface=cli)
+Use `args = ["mcp", "--headless"]` for a private screen; in that case, `env_vars` can be omitted.
 
-Codex automatically discovers the shared skill. If you skipped `ccdesk install`, copy
-`skills/computer-use/SKILL.md` from this repository to `~/.agents/skills/computer-use/SKILL.md`:
-
-```sh
-mkdir -p ~/.agents/skills/computer-use
-cp skills/computer-use/SKILL.md ~/.agents/skills/computer-use/
-```
+Codex automatically discovers `~/.agents/skills/computer-use/SKILL.md`. Running `ccdesk install`
+writes that file from the installed package (even if Claude Code is not installed), or from a git
+checkout you can copy `skills/computer-use/SKILL.md` to `~/.agents/skills/computer-use/SKILL.md`.
 
 ## Using it with Antigravity (`agy`)
 
@@ -257,20 +254,19 @@ executable path from `command -v ccdesk`:
 Append flags such as `"--headless"`, `"--allow-launch"`, or `"--read-only"` to `args`
 as needed. [Antigravity MCP configuration](https://antigravity.google/docs/mcp)
 
-To have `agy` automatically discover `~/.agents/skills/computer-use/SKILL.md` in every
-workspace, add the shared skills directory to `~/.gemini/config/skills.json`. Use its
-absolute path and add to any existing `entries`:
+Run `ccdesk install` once so `~/.agents/skills/computer-use/SKILL.md` is written. To make
+`agy` load that shared skill in every workspace (including outside `$HOME`), add it to
+`~/.gemini/config/skills.json`:
 
 ```json
 {
   "entries": [
-    { "path": "/home/your-user/.agents/skills", "include_only": ["computer-use"] }
+    { "path": "~/.agents/skills", "include_only": ["computer-use"] }
   ]
 }
 ```
 
-Run `/skills reload` or start a new session to pick up the skill.
-[Antigravity customization discovery](https://antigravity.google/docs/customization-discovery?tab=cli)
+Start a new session to pick up the skill. See [Antigravity skills documentation](https://antigravity.google/docs/skills).
 
 ## Using it with opencode
 
