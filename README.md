@@ -178,9 +178,10 @@ settings or hooks, three runs per arm. Input tokens processed, median:
 
 1. Copies the packaged skill (or `skills/computer-use/SKILL.md` in a source checkout) to
    `~/.agents/skills/computer-use/SKILL.md`, the shared folder that Codex and opencode scan.
-2. Links `~/.claude/skills/computer-use` (or `$CLAUDE_CONFIG_DIR/skills/...`) to that folder. A
-   copy left by an older `ccdesk install` is replaced by the link. Anything else already there, a
-   link of your own or a folder with other files, is left alone, and install says so.
+2. Links `~/.claude/skills/computer-use` (or `$CLAUDE_CONFIG_DIR/skills/...`) to that folder. Any
+   directory there containing only `SKILL.md` (such as a copy from an older `ccdesk install`) is
+   replaced by the link; a symlink pointing elsewhere or a folder with other files is left alone,
+   and install says so. Pass `--dry-run` first to preview every write and link.
 3. Runs `claude mcp add --scope user ccdesk -- /path/to/ccdesk mcp`, after removing any
    earlier `ccdesk` registration. If `claude` is missing from `PATH`, the installer still
    copies the skill and applies the link rules above. It prints the manual Claude Code
@@ -224,7 +225,7 @@ Add this to `~/.codex/config.toml`, using the full executable path from `command
 [mcp_servers.ccdesk]
 command = "/full/path/to/ccdesk"
 args = ["mcp"]
-env_vars = ["DISPLAY", "XAUTHORITY", "DBUS_SESSION_BUS_ADDRESS", "XDG_RUNTIME_DIR", "WAYLAND_DISPLAY", "XDG_SESSION_TYPE", "XDG_CURRENT_DESKTOP"]
+env_vars = ["DISPLAY", "XAUTHORITY", "DBUS_SESSION_BUS_ADDRESS", "XDG_RUNTIME_DIR", "WAYLAND_DISPLAY", "XDG_SESSION_TYPE", "XDG_CURRENT_DESKTOP", "HYPRLAND_INSTANCE_SIGNATURE", "SWAYSOCK"]
 ```
 
 Codex starts stdio MCP servers with a minimal environment. `env_vars` forwards the session
@@ -319,8 +320,8 @@ only.
 In Cursor, Windsurf, Zed, or a custom stdio MCP client, configure the client to run
 `/full/path/to/ccdesk mcp`. Append policy or screen flags as arguments if needed. For your
 regular desktop, keep the session's `DISPLAY` or `WAYLAND_DISPLAY`, `XAUTHORITY`,
-`DBUS_SESSION_BUS_ADDRESS`, `XDG_RUNTIME_DIR`, `XDG_SESSION_TYPE`, and `XDG_CURRENT_DESKTOP`
-in the server's environment when set. If the client supports skills or agent instructions,
+`DBUS_SESSION_BUS_ADDRESS`, `XDG_RUNTIME_DIR`, `XDG_SESSION_TYPE`, `XDG_CURRENT_DESKTOP`,
+`HYPRLAND_INSTANCE_SIGNATURE`, and `SWAYSOCK` in the server's environment when set. If the client supports skills or agent instructions,
 load `~/.agents/skills/computer-use/SKILL.md`.
 
 ## Headless: let it work while you use your PC
