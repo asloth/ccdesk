@@ -1,14 +1,14 @@
 # ccdesk
 
-**Give your coding agent eyes and hands on Linux.**
+ccdesk is a standard stdio MCP server for controlling Linux desktop apps from any coding
+agent or harness that supports stdio MCP. It can read a window, take a screenshot, fill a
+form, click a control, and check what changed. Use your desktop or give the agent its own
+private screen.
 
-ccdesk is an MCP server for working with desktop apps: read a window, take a screenshot,
-fill a form, click a control, and check what changed. Use your desktop, or give the agent
-its own private screen while you keep using your PC.
-
-Includes setup for [Claude Code](#wiring-it-into-claude-code) and
-[opencode](#using-it-with-opencode), plus a computer-use skill that teaches the agent to
-look, act once, and verify.
+Set it up with [Claude Code](#wiring-it-into-claude-code), [Codex](#using-it-with-codex),
+[Antigravity (`agy`)](#using-it-with-antigravity-agy), [opencode](#using-it-with-opencode),
+or [Cursor and other stdio MCP clients](#any-other-mcp-harness). The included computer-use
+skill teaches the agent to look, act once, and verify.
 
 [Quickstart](#quickstart) · [Private screen](#headless-let-it-work-while-you-use-your-pc) ·
 [Tools](#tools) · [Compatibility](#support-matrix) · [Security](#security-model)
@@ -44,14 +44,20 @@ curl -fsSL https://raw.githubusercontent.com/asloth/ccdesk/master/install.sh | b
 Pass `--dry-run` to preview every command first, or `--headless` to also install `Xvfb` for a
 private screen.
 
-Then verify your environment and connect Claude Code:
+Then run `ccdesk doctor` to check the display, helper tools, and accessibility bus.
+Connect your client to the standard stdio server, `ccdesk mcp`. If `claude` is on your
+`PATH`, `ccdesk install` is the one-command shortcut to register the server with Claude
+Code and install the computer-use skill. Restart Claude Code and run `/mcp` to check that
+`ccdesk` is connected.
 
-```sh
-ccdesk doctor        # check the display, helper tools, and accessibility bus
-ccdesk install       # connect Claude Code and install the computer-use skill
-```
+For another client, follow the setup for [Codex](#using-it-with-codex),
+[Antigravity (`agy`)](#using-it-with-antigravity-agy), [opencode](#using-it-with-opencode),
+or [any other stdio MCP client](#any-other-mcp-harness).
 
-Restart Claude Code and run `/mcp`: `ccdesk` should be listed as connected. Then try:
+`ccdesk install` writes `~/.agents/skills/computer-use/SKILL.md` even when `claude` is
+missing. Codex, opencode, and other clients that scan `~/.agents/skills/` discover it
+automatically. See the [Antigravity setup](#using-it-with-antigravity-agy) to make `agy`
+discover the same file. Once your client is connected, try this prompt:
 
 > Use ccdesk to describe my active window. Read its accessibility tree if available,
 > and take a screenshot if needed.
@@ -60,7 +66,6 @@ This first task reads your screen. For an example that acts on an app, use a dis
 form and ask the agent to fill its fields, then report the values before submitting.
 
 To give the agent its own screen, follow the [headless setup](#headless-let-it-work-while-you-use-your-pc).
-For another client, follow [opencode setup](#using-it-with-opencode).
 
 ### Install via your package manager
 
@@ -169,13 +174,15 @@ settings or hooks, three runs per arm. Input tokens processed, median:
 
 `ccdesk install` does three things:
 
-1. Copies `skills/computer-use/SKILL.md` to `~/.agents/skills/computer-use/SKILL.md`, the shared
-   skills folder that opencode, Codex and other agents read, so every harness gets the same file.
+1. Copies the packaged skill (or `skills/computer-use/SKILL.md` in a source checkout) to
+   `~/.agents/skills/computer-use/SKILL.md`, the shared folder that Codex and opencode scan.
 2. Links `~/.claude/skills/computer-use` (or `$CLAUDE_CONFIG_DIR/skills/...`) to that folder. A
    copy left by an older `ccdesk install` is replaced by the link. Anything else already there, a
    link of your own or a folder with other files, is left alone, and install says so.
 3. Runs `claude mcp add --scope user ccdesk -- /path/to/ccdesk mcp`, after removing any
-   earlier `ccdesk` registration.
+   earlier `ccdesk` registration. If `claude` is missing from `PATH`, the installer still
+   copies the skill and applies the link rules above. It prints the manual Claude Code
+   registration command, skips registration, and exits with status `1`.
 
 Flags you pass to `install` are forwarded to the server: `ccdesk install --read-only`,
 `ccdesk install --allow-launch` or `ccdesk install --confirm-keys "super+x"`.
@@ -206,6 +213,64 @@ ln -s ../../.agents/skills/computer-use ~/.claude/skills/computer-use
 ```
 
 Restart Claude Code and run `/mcp`. `ccdesk` should be listed as connected.
+
+## Using it with Codex
+
+Add this to `~/.codex/config.toml`, using the full executable path from `command -v ccdesk`:
+
+```toml
+[mcp_servers.ccdesk]
+command = "/full/path/to/ccdesk"
+args = ["mcp"]
+env_vars = ["DISPLAY", "XAUTHORITY", "DBUS_SESSION_BUS_ADDRESS", "XDG_RUNTIME_DIR", "WAYLAND_DISPLAY", "XDG_SESSION_TYPE", "XDG_CURRENT_DESKTOP"]
+```
+
+Codex starts stdio MCP servers with a minimal environment. `env_vars` forwards the session
+variables from Codex so ccdesk can reach your X11 or Wayland display and accessibility bus.
+Use `args = ["mcp", "--headless"]` for a private screen. In that case, omit `env_vars`.
+[Codex MCP configuration](https://learn.chatgpt.com/docs/extend/mcp?surface=cli)
+
+Codex automatically discovers the shared skill. If you skipped `ccdesk install`, copy
+`skills/computer-use/SKILL.md` from this repository to `~/.agents/skills/computer-use/SKILL.md`:
+
+```sh
+mkdir -p ~/.agents/skills/computer-use
+cp skills/computer-use/SKILL.md ~/.agents/skills/computer-use/
+```
+
+## Using it with Antigravity (`agy`)
+
+Add `ccdesk` under `mcpServers` in `~/.gemini/config/mcp_config.json`, using the full
+executable path from `command -v ccdesk`:
+
+```json
+{
+  "mcpServers": {
+    "ccdesk": {
+      "command": "/full/path/to/ccdesk",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+
+Append flags such as `"--headless"`, `"--allow-launch"`, or `"--read-only"` to `args`
+as needed. [Antigravity MCP configuration](https://antigravity.google/docs/mcp)
+
+To have `agy` automatically discover `~/.agents/skills/computer-use/SKILL.md` in every
+workspace, add the shared skills directory to `~/.gemini/config/skills.json`. Use its
+absolute path and add to any existing `entries`:
+
+```json
+{
+  "entries": [
+    { "path": "/home/your-user/.agents/skills", "include_only": ["computer-use"] }
+  ]
+}
+```
+
+Run `/skills reload` or start a new session to pick up the skill.
+[Antigravity customization discovery](https://antigravity.google/docs/customization-discovery?tab=cli)
 
 ## Using it with opencode
 
@@ -253,15 +318,27 @@ were correct. Screenshots need a model with vision. **Not tested:** Code Mode wi
 on your real screen, or other models. The token numbers in this README were measured on Claude Code
 only.
 
+## Any other MCP harness
+
+In Cursor, Windsurf, Zed, or a custom stdio MCP client, configure the client to run
+`/full/path/to/ccdesk mcp`. Append policy or screen flags as arguments if needed. For your
+regular desktop, keep the session's `DISPLAY` or `WAYLAND_DISPLAY`, `XAUTHORITY`,
+`DBUS_SESSION_BUS_ADDRESS`, `XDG_RUNTIME_DIR`, `XDG_SESSION_TYPE`, and `XDG_CURRENT_DESKTOP`
+in the server's environment when set. If the client supports skills or agent instructions,
+load `~/.agents/skills/computer-use/SKILL.md`.
+
 ## Headless: let it work while you use your PC
 
 ```sh
-ccdesk install --headless                 # or: ccdesk mcp --headless [--size 1600x900]
+ccdesk install --headless                 # Claude Code shortcut
 ccdesk peek --open                        # see what the agent's screen shows right now
 ```
 
+For other clients, append `--headless` to the server's `mcp` arguments. You can also
+set `--size 1600x900` to choose the screen size.
+
 With `--headless` the server starts its own invisible screen and does everything there, so
-you keep your mouse, keyboard, windows and clipboard while Claude works. When Claude Code
+you keep your mouse, keyboard, windows and clipboard while the agent works. When the client
 closes the server, the screen and everything on it go away (also if the server is killed:
 its helpers die with it).
 
