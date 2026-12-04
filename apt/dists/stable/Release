@@ -1,23 +1,23 @@
 Architectures: all
 Codename: stable
 Components: main
-Date: Thu, 03 Dec 2026 20:19:30 +0000
+Date: Fri, 04 Dec 2026 03:44:38 +0000
 Label: ccdesk
 Origin: ccdesk
 Suite: stable
 MD5Sum:
- 969d9bba8674dfbe6eb251a59a088f4c              134 Release
- 77645b5dc62a76451a24cb55f836004b              754 main/binary-all/Packages
- e3b202dccf377dd031c74749e2e8fb33              538 main/binary-all/Packages.gz
+ 2b8bbf71d1656c6b61b4a54bb445955e              134 Release
+ 023dcfef7730b49c72a3d800e887fa37             1508 main/binary-all/Packages
+ 07cdcf512de4ce28a835b9e395c28e0f              660 main/binary-all/Packages.gz
 SHA1:
- a753492cfa9ee5bcdaa3516ceee449f8273424e6              134 Release
- d7b08213a624b8aa7c7a8b47b40671d44726982e              754 main/binary-all/Packages
- aad6facd38de59766e0206373cf9f8a9b88f845a              538 main/binary-all/Packages.gz
+ 75626c51bcc67d415cc937a91d6324f6e7dc04eb              134 Release
+ c302ab8a688b898789b1310c527b286bbcad20bb             1508 main/binary-all/Packages
+ f3a4030ae70c45bcdd4cb1c5449b0ba2bad2edb2              660 main/binary-all/Packages.gz
 SHA256:
- 6895da9d3b30b2726d181713cd4b8439cb813baee3cec68ee292c1d25dce33a2              134 Release
- cd807cea8acccf2b55fc72ecf11cb9a2edca073774e3f4922049453971f7df84              754 main/binary-all/Packages
- 9a966968c81e1be0a6d12839167d77f120b55161a6fd2b56270961bbe1492bd8              538 main/binary-all/Packages.gz
+ 744923827f9ac369f3b31bdd7afcf13a122969469a457cae45fac7900d1a90ad              134 Release
+ 3e99003a46bad2ac11bad6b865173c54114ccfb3d0d40da9251c48aba37030f6             1508 main/binary-all/Packages
+ 12e246f221ecce7fd83011afe1912e2a12e8f365aa1726e087cc74c8215a4341              660 main/binary-all/Packages.gz
 SHA512:
- 4b7351e2e2233e120c2425b0f83b6915f270aa91bdd37c482a96c6ac503afbce9c66c2135ef87aa43c416bb2d43406b7418221b5b337327b7bd295a2d17acf84              134 Release
- 7f029340d713fddc60310e51c5e8e1d89587488faf7c38b42da6da09adffa0153412dbb870fac0de632527b01ed8d5cb640d8edaf495c6637953b22b13206805              754 main/binary-all/Packages
- 813ac7b270add61ecf4025978d3a6a69c905e867e025666dfe503ee17b7677261e086c69e2645f6b3bca75333f4d86513ab799e312ef675daea1a1fe06a4c52b              538 main/binary-all/Packages.gz
+ d3b02927098a076d39d0910471b4f15df3dc00d7e6a5b66111b4f3da5c024d3e4d00d3f9ce43b936e1d9946a0fdf15b59f383d407d0251150c8269b30a673616              134 Release
+ 3316e4862f25ca941469c535f1adcf7b2021d7f5ab12d7f8b17d38f43bfc35f258da7b1663e791c9c19dc1fb2615b263c49727b6312abf4bdb5c2e2b6ce797fc             1508 main/binary-all/Packages
+ be211aad22fc15b64a005211728490525d05ca721e88406c51963d1828916aaa75a5e64651888207630aeb302da4cc34c6d57622a9e635353ae47279672a734e              660 main/binary-all/Packages.gz
