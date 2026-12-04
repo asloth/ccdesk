@@ -71,6 +71,50 @@ def test_detect_real_private_venv_preserves_venv_python(tmp_path: Path):
     assert m == InstallMethod(kind="venv", command=[str(exe), "-m", "pip", "install", "--upgrade", "ccdesk"])
 
 
+def test_detect_pacman_sync_repo(tmp_path: Path):
+    pkg = tmp_path / "ccdesk"
+    pkg.mkdir()
+    bins = {"ccdesk": "/usr/bin/ccdesk", "pacman": "/usr/bin/pacman", "yay": "/usr/bin/yay"}
+
+    def fake_pacman(cmd, **kw):
+        if cmd == ["pacman", "-Qo", "/usr/bin/ccdesk"]:
+            return _cp(0)
+        if cmd == ["pacman", "-Si", "ccdesk"]:
+            return _cp(0)
+        return _cp(1)
+
+    m = detect_install_method(
+        executable="/usr/bin/python3",
+        package_root=pkg,
+        which=lambda name: bins.get(name),
+        runner=fake_pacman,
+    )
+    assert m == InstallMethod(kind="pacman", command=["sudo", "pacman", "-Syu", "ccdesk"])
+
+
+def test_detect_pacman_configured_repo_before_first_sync(tmp_path: Path):
+    pkg = tmp_path / "ccdesk"
+    pkg.mkdir()
+    bins = {"ccdesk": "/usr/bin/ccdesk", "pacman": "/usr/bin/pacman"}
+
+    def fake_pacman(cmd, **kw):
+        if cmd == ["pacman", "-Qo", "/usr/bin/ccdesk"]:
+            return _cp(0)
+        if cmd == ["pacman", "-Si", "ccdesk"]:
+            return _cp(1)  # local sync db not downloaded yet
+        if cmd == ["pacman-conf", "--repo-list"]:
+            return subprocess.CompletedProcess(args=cmd, returncode=0, stdout="core\nextra\nccdesk\n", stderr="")
+        return _cp(1)
+
+    m = detect_install_method(
+        executable="/usr/bin/python3",
+        package_root=pkg,
+        which=lambda name: bins.get(name),
+        runner=fake_pacman,
+    )
+    assert m == InstallMethod(kind="pacman", command=["sudo", "pacman", "-Syu", "ccdesk"])
+
+
 def test_detect_pacman_with_yay(tmp_path: Path):
     pkg = tmp_path / "ccdesk"
     pkg.mkdir()
@@ -79,7 +123,7 @@ def test_detect_pacman_with_yay(tmp_path: Path):
         executable="/usr/bin/python3",
         package_root=pkg,
         which=lambda name: bins.get(name),
-        runner=lambda cmd, **kw: _cp(0 if cmd[:2] == ["pacman", "-Qo"] and cmd[2] == "/usr/bin/ccdesk" else 1),
+        runner=lambda cmd, **kw: _cp(0 if cmd == ["pacman", "-Qo", "/usr/bin/ccdesk"] else 1),
     )
     assert m == InstallMethod(kind="pacman", command=["yay", "-Syu", "ccdesk"])
 

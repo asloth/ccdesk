@@ -64,13 +64,22 @@ For another client, follow [opencode setup](#using-it-with-opencode).
 
 ### Install via your package manager
 
-#### Arch Linux & Omarchy (AUR)
+#### Arch Linux & Omarchy (Pacman)
+
+Add the GPG-signed `[ccdesk]` Pacman repository once, then install (and update automatically via
+`sudo pacman -Syu`):
 
 ```sh
-yay -S ccdesk        # or: paru -S ccdesk
+curl -fsSL https://asloth.github.io/ccdesk/gpg.key | sudo pacman-key --add -
+sudo pacman-key --lsign-key 10D094D23E3B6AB482DC64EF23234AC13028BF21
+printf '\n[ccdesk]\nSigLevel = Required DatabaseRequired\nServer = https://asloth.github.io/ccdesk/arch\n' | sudo tee -a /etc/pacman.conf
+sudo pacman -Syu ccdesk
 ```
 
-On **Omarchy**, you can also press `Super + Space → Install → AUR` and search for `ccdesk`.
+Once the `[ccdesk]` repo is added, **Omarchy** also lists `ccdesk` directly in
+`Super + Space → Install → Package` (or `omarchy pkg add ccdesk`). *(Or download the
+`.pkg.tar.zst` directly from [GitHub Releases](https://github.com/asloth/ccdesk/releases).)*
+
 Install the optional helper tools for your session if not already present:
 
 - **Hyprland / Omarchy / Sway**: `sudo pacman -S --needed grim wtype wl-clipboard`

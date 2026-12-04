@@ -82,6 +82,18 @@ def _is_owned_by(cmd: list[str], runner: Callable[..., subprocess.CompletedProce
         return False
 
 
+def _has_pacman_sync_repo(runner: Callable[..., subprocess.CompletedProcess]) -> bool:
+    if _is_owned_by(["pacman", "-Si", "ccdesk"], runner):
+        return True
+    try:
+        res = runner(["pacman-conf", "--repo-list"], capture_output=True, text=True, check=False)
+        if res.returncode == 0 and "ccdesk" in (res.stdout or "").splitlines():
+            return True
+    except OSError:
+        pass
+    return False
+
+
 def detect_install_method(
     executable: str | None = None,
     prefix: str | None = None,
@@ -134,6 +146,8 @@ def detect_install_method(
     )
     if in_system:
         if which("pacman") and any(_is_owned_by(["pacman", "-Qo", p], runner) for p in owned_candidates):
+            if _has_pacman_sync_repo(runner):
+                return InstallMethod(kind="pacman", command=["sudo", "pacman", "-Syu", "ccdesk"])
             if which("yay"):
                 return InstallMethod(kind="pacman", command=["yay", "-Syu", "ccdesk"])
             if which("paru"):

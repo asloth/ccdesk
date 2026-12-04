@@ -120,6 +120,33 @@ jobs:
           nfpm package -f linux-dist/nfpm.yaml -p deb -t "linux-dist/ccdesk_${VERSION}_all.deb"
           nfpm package -f linux-dist/nfpm.yaml -p rpm -t "linux-dist/ccdesk-${VERSION}-1.noarch.rpm"
 
+      - name: Build Arch Linux .pkg.tar.zst package
+        run: |
+          set -euo pipefail
+          mkdir -p linux-dist/arch-build
+          cp packaging/aur/PKGBUILD LICENSE linux-dist/arch-build/
+          git archive --format=tar.gz --prefix="ccdesk-${VERSION}/" HEAD \
+            > "linux-dist/arch-build/ccdesk-${VERSION}.tar.gz"
+          python3 scripts/render_aur.py \
+            --version "$VERSION" \
+            --tarball "linux-dist/arch-build/ccdesk-${VERSION}.tar.gz" \
+            --dir linux-dist/arch-build
+          docker run --rm \
+            -e HOST_UID="$(id -u)" \
+            -e HOST_GID="$(id -g)" \
+            -v "$PWD/linux-dist:/work" \
+            archlinux:latest bash -euxc '
+              pacman -Syu --noconfirm --needed fakeroot binutils debugedit python python-build python-installer python-hatchling
+              useradd -m builder
+              mkdir -p /tmp/build
+              cp /work/arch-build/PKGBUILD /work/arch-build/*.tar.gz /tmp/build/
+              chown -R builder:builder /tmp/build
+              su builder -c "cd /tmp/build && PACKAGER=\"Sara Benel <sara@asloth.dev>\" makepkg -d --noconfirm"
+              cp /tmp/build/ccdesk-*.pkg.tar.zst /work/
+              chown "$HOST_UID:$HOST_GID" /work/ccdesk-*.pkg.tar.zst
+            '
+          rm -rf linux-dist/arch-build
+
       - name: Upload Linux packages for repo publishing
         uses: actions/upload-artifact@v4
         with:
@@ -127,6 +154,7 @@ jobs:
           path: |
             linux-dist/*.deb
             linux-dist/*.rpm
+            linux-dist/*.pkg.tar.zst
 
       # PyPI needs the trusted publisher set up once; until then, set the repo
       # variable PYPI_PUBLISH to false and tags keep publishing GitHub Releases.
@@ -144,7 +172,7 @@ jobs:
           set -euo pipefail
           pre=""
           [ "${{ steps.meta.outputs.prerelease }}" = "true" ] && pre="--prerelease"
-          assets=(dist/*.whl dist/*.tar.gz linux-dist/*.deb linux-dist/*.rpm)
+          assets=(dist/*.whl dist/*.tar.gz linux-dist/*.deb linux-dist/*.rpm linux-dist/*.pkg.tar.zst)
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "${assets[@]}" --clobber
             [ -z "$pre" ] || gh release edit "$TAG" "$pre"
@@ -158,7 +186,7 @@ jobs:
           gh release view "$TAG" --json tagName,isPrerelease,isDraft,url
 
   publish-repos:
-    name: Publish Signed APT & DNF Repos (GitHub Pages)
+    name: Publish Signed APT, DNF & Pacman Repos (GitHub Pages)
     needs: release
     if: needs.release.outputs.prerelease != 'true' && vars.PAGES_REPOS != 'false'
     runs-on: ubuntu-latest
@@ -284,6 +312,31 @@ jobs:
           gpgkey=${PAGES_URL}/gpg.key
           EOF
 
+          # --- Pacman / Arch & Omarchy repository (signed .pkg.tar.zst + signed ccdesk.db) ---
+          mkdir -p pages/arch
+          cp pkgs/*.pkg.tar.zst pages/arch/
+          ARCH_PKG=$(basename "$(ls pkgs/ccdesk-*.pkg.tar.zst | head -n 1)")
+          [ -n "$ARCH_PKG" ] || { echo "::error::Missing .pkg.tar.zst artifact"; exit 1; }
+          # Sign the package BEFORE repo-add so `%PGPSIG%` is embedded inside ccdesk.db
+          gpg "${GPG_ARGS[@]}" --detach-sign --no-armor -o "pages/arch/${ARCH_PKG}.sig" "pages/arch/${ARCH_PKG}"
+          rm -f pages/arch/ccdesk.db*sig pages/arch/ccdesk.files*sig
+          docker run --rm \
+            -e HOST_UID="$(id -u)" \
+            -e HOST_GID="$(id -g)" \
+            -e ARCH_PKG="$ARCH_PKG" \
+            -v "$PWD/pages/arch:/repo" \
+            archlinux:latest bash -euxc '
+              repo-add --include-sigs --prevent-downgrade /repo/ccdesk.db.tar.gz "/repo/${ARCH_PKG}"
+              rm -f /repo/ccdesk.db /repo/ccdesk.files /repo/*.old /repo/*.old.sig
+              cp /repo/ccdesk.db.tar.gz /repo/ccdesk.db
+              cp /repo/ccdesk.files.tar.gz /repo/ccdesk.files
+              chown -R "$HOST_UID:$HOST_GID" /repo
+            '
+          gpg "${GPG_ARGS[@]}" --detach-sign --no-armor -o pages/arch/ccdesk.db.tar.gz.sig pages/arch/ccdesk.db.tar.gz
+          cp pages/arch/ccdesk.db.tar.gz.sig pages/arch/ccdesk.db.sig
+          gpg "${GPG_ARGS[@]}" --detach-sign --no-armor -o pages/arch/ccdesk.files.tar.gz.sig pages/arch/ccdesk.files.tar.gz
+          cp pages/arch/ccdesk.files.tar.gz.sig pages/arch/ccdesk.files.sig
+
       - name: Commit and push gh-pages
         if: steps.gpg_check.outputs.enabled == 'true'
         run: |
@@ -294,7 +347,7 @@ jobs:
             echo "no changes to publish"
             exit 0
           fi
-          git commit -m "Publish signed APT/DNF repos for ccdesk ${TAG}"
+          git commit -m "Publish signed APT/DNF/Pacman repos for ccdesk ${TAG}"
           git push origin gh-pages
 
   publish-aur:
